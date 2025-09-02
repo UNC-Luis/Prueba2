@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Académico Estudiantil</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Vue.js for interactivity -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Feather Icons for UI icons -->
+    <script src="https://unpkg.com/feather-icons"></script>
+
+    <style>
+        /* Custom styles for the application */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827; /* Dark background */
+            color: #e5e7eb; /* Light text */
+        }
+
+        /* Styling for the vertical timeline line */
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 100%;
+            background-color: #374151; /* Gray line */
+            z-index: 0;
+        }
+
+        /* Styling for the timeline item dots */
+        .timeline-dot {
+            position: absolute;
+            top: 1.25rem; /* Align with icon center */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 9999px;
+            border: 3px solid #374151;
+            background-color: #111827;
+            z-index: 1;
+        }
+        
+        /* Custom scrollbar for a modern feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4f46e5;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6366f1;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="min-h-screen w-full flex flex-col lg:flex-row p-4 sm:p-6 lg:p-8 gap-6">
+        
+        <!-- Left Panel: Student Dashboard & Controls -->
+        <aside class="lg:w-1/3 xl:w-1/4 lg:sticky lg:top-8 lg:self-start flex flex-col gap-6">
+            <!-- Student Profile Card -->
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl p-6 flex flex-col items-center text-center">
+                <img src="https://placehold.co/100x100/4f46e5/ffffff?text=E" alt="Avatar del Estudiante" class="w-24 h-24 rounded-full border-4 border-indigo-500 shadow-lg mb-4">
+                <h1 class="text-2xl font-bold text-white">{{ student.name }}</h1>
+                <p class="text-indigo-400 font-medium">Matrícula: {{ student.id }}</p>
+            </div>
+
+            <!-- Academic Status Card -->
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl p-6">
+                <h2 class="text-xl font-bold text-white mb-4">Estado Actual</h2>
+                <div class="flex justify-between items-center mb-4">
+                    <span class="font-medium text-gray-300">Promedio</span>
+                    <span class="text-2xl font-bold" :class="gpaStatus.color">{{ student.gpa.toFixed(2) }} / 20</span>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-2.5 mb-4">
+                    <div class="bg-indigo-500 h-2.5 rounded-full" :style="{ width: (student.gpa / 20 * 100) + '%' }"></div>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="font-medium text-gray-300">Rendimiento Académico</span>
+                    <span class="px-3 py-1 text-sm font-semibold rounded-full" :class="gpaStatus.badgeClass">{{ gpaStatus.text }}</span>
+                </div>
+                 <div class="flex justify-between items-center mt-4">
+                    <span class="font-medium text-gray-300">Créditos Obtenidos</span>
+                    <span class="text-2xl font-bold text-white">{{ totalCredits }}</span>
+                </div>
+            </div>
+
+            <!-- Grade Input Card -->
+            <div class="bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl p-6">
+                <h2 class="text-xl font-bold text-white mb-4">Añadir Nueva Calificación</h2>
+                <form @submit.prevent="addGrade">
+                    <div class="mb-4">
+                        <label for="courseName" class="block text-sm font-medium text-gray-300 mb-1">Nombre de la Materia</label>
+                        <input type="text" v-model="newGrade.course" id="courseName" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" placeholder="Ej. Cálculo I" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="courseScore" class="block text-sm font-medium text-gray-300 mb-1">Calificación (0-20)</label>
+                        <input type="number" step="0.1" min="0" max="20" v-model.number="newGrade.score" id="courseScore" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" placeholder="Ej. 17.5" required>
+                    </div>
+                     <div class="mb-4">
+                        <label for="courseCredits" class="block text-sm font-medium text-gray-300 mb-1">Unidades de Crédito</label>
+                        <input type="number" step="1" min="1" max="10" v-model.number="newGrade.credits" id="courseCredits" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" placeholder="Ej. 3" required>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-indigo-500">
+                        Añadir y Actualizar
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Right Panel: Interactive Timeline -->
+        <main class="flex-1 bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-2xl p-6 sm:p-8">
+            <h2 class="text-3xl font-extrabold text-white mb-8">Tu Trayectoria Académica de 4 Años</h2>
+            <div class="relative timeline-container">
+                
+                <!-- Timeline Item Template -->
+                <div v-for="(item, index) in timelineItems" :key="item.id" class="flex items-start mb-12 relative">
+                    
+                    <!-- Timeline Item: Left Side -->
+                    <div v-if="index % 2 === 0" class="w-1/2 pr-8 text-right">
+                        <div v-if="item.status !== 'locked'" class="bg-gray-900 border border-gray-700 p-6 rounded-xl shadow-lg transition-all duration-300 hover:border-indigo-500 hover:shadow-indigo-500/20">
+                            <p class="text-indigo-400 text-sm font-semibold">{{ item.category }}</p>
+                            <h3 class="text-xl font-bold text-white mb-2">{{ item.title }}</h3>
+                            <p class="text-gray-400">{{ item.description }}</p>
+                            <span class="mt-4 inline-block px-3 py-1 text-xs font-semibold rounded-full" :class="getStatusBadge(item.status, item.type)">
+                                {{ translateStatus(item.status) }}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <!-- Centerpiece: Icon and Dot -->
+                    <div class="w-12 flex-shrink-0 flex flex-col items-center relative">
+                        <div class="timeline-dot" :class="{ 'bg-indigo-500 border-indigo-500': item.status !== 'locked' }"></div>
+                        <div class="p-2 rounded-full z-10" :class="getIconBg(item.status, item.type)">
+                            <i :data-feather="item.icon" class="w-6 h-6" :class="getIconColor(item.status, item.type)"></i>
+                        </div>
+                    </div>
+
+                    <!-- Timeline Item: Right Side -->
+                    <div v-if="index % 2 !== 0" class="w-1/2 pl-8 text-left">
+                         <div v-if="item.status !== 'locked'" class="bg-gray-900 border border-gray-700 p-6 rounded-xl shadow-lg transition-all duration-300 hover:border-indigo-500 hover:shadow-indigo-500/20">
+                            <p class="text-indigo-400 text-sm font-semibold">{{ item.category }}</p>
+                            <h3 class="text-xl font-bold text-white mb-2">{{ item.title }}</h3>
+                            <p class="text-gray-400">{{ item.description }}</p>
+                             <span class="mt-4 inline-block px-3 py-1 text-xs font-semibold rounded-full" :class="getStatusBadge(item.status, item.type)">
+                                {{ translateStatus(item.status) }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Placeholder for alignment -->
+                     <div v-if="index % 2 === 0" class="w-1/2 pl-8"></div>
+                     <div v-if="index % 2 !== 0" class="w-1/2 pr-8"></div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    // Datos de ejemplo del estudiante. Eventualmente vendrán de una base de datos.
+                    student: {
+                        id: 'EST-12345',
+                        name: 'Alejandro Pérez',
+                        gpa: 18.5, // Promedio inicial
+                        grades: [
+                            { course: 'Introducción a la Programación', score: 18, credits: 4 },
+                            { course: 'Álgebra Lineal', score: 19, credits: 3 },
+                        ],
+                    },
+                    newGrade: { // Para el formulario de entrada
+                        course: '',
+                        score: null,
+                        credits: null,
+                    },
+                    // Lista maestra de todos los eventos posibles en la línea de tiempo.
+                    // La función 'condition' determina si aparece.
+                    masterTimeline: [
+                        { id: 1, semester: 1, title: 'Inicio del Primer Semestre', description: '¡Bienvenido! Completa exitosamente tu primer semestre para construir una base sólida.', category: 'Año 1 / Semestre 1', type: 'milestone', icon: 'flag', condition: () => true },
+                        { id: 2, semester: 2, title: 'Fin del Primer Año', description: 'Has completado tu primer año. ¡Sigue con el buen trabajo!', category: 'Año 1 / Semestre 2', type: 'milestone', icon: 'award', condition: () => true },
+                        { id: 3, semester: 2, title: 'Advertencia: Período de Prueba', description: 'Tu promedio está por debajo de 10. Estarás en período de prueba el próximo semestre. Mejora tus calificaciones para evitar ser retirado de la institución.', category: 'Año 1 / Semestre 2', type: 'warning', icon: 'alert-triangle', condition: (gpa) => gpa < 10 },
+                        { id: 4, semester: 3, title: 'Oportunidad de Examen de Suficiencia', description: 'Tu promedio está entre 10 y 16. Puedes presentar un examen de suficiencia para materias que ya aprobaste y así obtener créditos más rápido.', category: 'Año 2 / Semestre 3', type: 'opportunity', icon: 'check-circle', condition: (gpa) => gpa >= 10 && gpa <= 16 },
+                        { id: 5, semester: 4, title: 'Revisión de Mitad de Carrera', description: '¡Estás a mitad de camino! Es momento de reunirte con tu asesor para planificar tu especialización.', category: 'Año 2 / Semestre 4', type: 'milestone', icon: 'briefcase', condition: () => true },
+                        { id: 6, semester: 5, title: 'Oportunidades de Pasantías', description: 'Comienza a buscar pasantías. Un promedio alto te abrirá más puertas.', category: 'Año 3 / Semestre 5', type: 'opportunity', icon: 'search', condition: (gpa) => gpa >= 15 },
+                        { id: 7, semester: 6, title: 'Propuesta de Proyecto de Grado', description: 'Es hora de definir tu proyecto de fin de carrera. Este es un requisito fundamental para tu graduación.', category: 'Año 3 / Semestre 6', type: 'milestone', icon: 'file-text', condition: () => true },
+                        { id: 8, semester: 7, title: 'Solicitud de Grado', description: 'Realiza la solicitud de grado y asegúrate de que todos tus créditos estén en orden.', category: 'Año 4 / Semestre 7', type: 'milestone', icon: 'edit-3', condition: () => true },
+                        { id: 9, semester: 8, title: '¡Recta Final!', description: '¡Felicitaciones! Completa tu último semestre para graduarte.', category: 'Año 4 / Semestre 8', type: 'milestone', icon: 'star', condition: () => true },
+                    ]
+                }
+            },
+            computed: {
+                // Esta propiedad computada es el "motor de reglas" del front-end.
+                // Filtra la línea de tiempo maestra según el promedio actual del estudiante.
+                timelineItems() {
+                    return this.masterTimeline.map(item => {
+                        const isUnlocked = item.condition(this.student.gpa);
+                        return {
+                            ...item,
+                            status: isUnlocked ? 'unlocked' : 'locked'
+                        };
+                    });
+                },
+                // Calcula el estado académico del estudiante basado en su promedio.
+                gpaStatus() {
+                    if (this.student.gpa >= 17) {
+                        return { text: 'Excelente', color: 'text-green-400', badgeClass: 'bg-green-500/20 text-green-300' };
+                    } else if (this.student.gpa >= 13) {
+                        return { text: 'Buen Rendimiento', color: 'text-blue-400', badgeClass: 'bg-blue-500/20 text-blue-300' };
+                    } else if (this.student.gpa >= 10) {
+                        return { text: 'Satisfactorio', color: 'text-yellow-400', badgeClass: 'bg-yellow-500/20 text-yellow-300' };
+                    } else {
+                        return { text: 'En Prueba', color: 'text-red-400', badgeClass: 'bg-red-500/20 text-red-300' };
+                    }
+                },
+                // Calcula el total de créditos obtenidos
+                totalCredits() {
+                    return this.student.grades.reduce((total, grade) => total + grade.credits, 0);
+                }
+            },
+            methods: {
+                // Maneja la adición de una nueva calificación y recalcula el promedio.
+                addGrade() {
+                    if (this.newGrade.course && this.newGrade.score !== null && this.newGrade.credits !== null) {
+                        this.student.grades.push({ ...this.newGrade });
+                        
+                        // Recalcular Promedio
+                        let totalPoints = 0;
+                        let totalCredits = 0;
+                        this.student.grades.forEach(grade => {
+                            totalPoints += grade.score * grade.credits;
+                            totalCredits += grade.credits;
+                        });
+                        
+                        this.student.gpa = totalPoints / totalCredits;
+
+                        // Limpiar formulario
+                        this.newGrade.course = '';
+                        this.newGrade.score = null;
+                        this.newGrade.credits = null;
+                    }
+                },
+                translateStatus(status) {
+                    if (status === 'unlocked') return 'Desbloqueado';
+                    if (status === 'locked') return 'Bloqueado';
+                    return status;
+                },
+                // Métodos de ayuda para el estilo dinámico de los elementos de la línea de tiempo
+                getStatusBadge(status, type) {
+                    if (status === 'locked') return 'bg-gray-700 text-gray-400';
+                    switch (type) {
+                        case 'milestone': return 'bg-blue-500/20 text-blue-300';
+                        case 'opportunity': return 'bg-green-500/20 text-green-300';
+                        case 'warning': return 'bg-red-500/20 text-red-300';
+                        default: return 'bg-gray-600 text-gray-200';
+                    }
+                },
+                getIconBg(status, type) {
+                    if (status === 'locked') return 'bg-gray-700';
+                     switch (type) {
+                        case 'milestone': return 'bg-blue-500/20';
+                        case 'opportunity': return 'bg-green-500/20';
+                        case 'warning': return 'bg-red-500/20';
+                        default: return 'bg-gray-600';
+                    }
+                },
+                getIconColor(status, type) {
+                    if (status === 'locked') return 'text-gray-500';
+                     switch (type) {
+                        case 'milestone': return 'text-blue-400';
+                        case 'opportunity': return 'text-green-400';
+                        case 'warning': return 'text-red-400';
+                        default: return 'text-gray-300';
+                    }
+                }
+            },
+            mounted() {
+                // Esta función se ejecuta después de que el componente se añade a la página.
+                // La usamos para inicializar los iconos Feather.
+                feather.replace();
+                
+                // Recalcular el promedio inicial al cargar
+                let totalPoints = 0;
+                let totalCredits = 0;
+                this.student.grades.forEach(grade => {
+                    totalPoints += grade.score * grade.credits;
+                    totalCredits += grade.credits;
+                });
+                this.student.gpa = totalPoints / totalCredits;
+            },
+            updated() {
+                // Esto se ejecuta cada vez que los datos cambian, asegurando que los iconos se redibujen si es necesario.
+                this.$nextTick(() => {
+                    feather.replace();
+                });
+            }
+        }).mount('#app');
+    </script>
+
+</body>
+</html>
